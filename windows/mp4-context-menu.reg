@@ -1,8 +1,0 @@
-Windows Registry Editor Version 5.00
-
-[HKEY_CURRENT_USER\Software\Classes\SystemFileAssociations\.mp4\shell\SimpleSubtitle]
-@="Play with Simple Subtitle"
-"Icon"="wmplayer.exe,0"
-
-[HKEY_CURRENT_USER\Software\Classes\SystemFileAssociations\.mp4\shell\SimpleSubtitle\command]
-@="cscript //nologo //E:JScript \"C:\\Users\\User\\Projects\\simple-subtitle\\dist\\simple-subtitle.cscript.js\" \"%1\""

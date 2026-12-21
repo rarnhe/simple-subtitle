@@ -88,12 +88,27 @@ export interface SubtitleSyncController {
   stats(): { ticks: number; renders: number; lastTimeSeconds: number };
 }
 
+export function shouldUseDarkSubtitleText(
+  rgbSamples: ReadonlyArray<readonly [number, number, number]>
+): boolean {
+  if (!rgbSamples || rgbSamples.length === 0) return false;
+  let totalLuminance = 0;
+  for (let i = 0; i < rgbSamples.length; i++) {
+    const sample = rgbSamples[i];
+    const r = Math.max(0, Math.min(255, Number(sample[0]) || 0));
+    const g = Math.max(0, Math.min(255, Number(sample[1]) || 0));
+    const b = Math.max(0, Math.min(255, Number(sample[2]) || 0));
+    totalLuminance += 0.299 * r + 0.587 * g + 0.114 * b;
+  }
+  return totalLuminance / rgbSamples.length >= 210;
+}
+
 function usageMessage(): string {
   return (
     "Usage: <script> INPUT.(mp4|mov|m4v|srt) | INPUT_DIRECTORY " +
     "[--srt FILE.srt] [--dry-run] [--media-info] [--at SECONDS] " +
     "[--interval-ms 50..1000] [--offset-ms MS] [--font-size 12..96] " +
-    "[--opacity 0.1..1.0] [--click-through] [--level floating|status] [--max-ticks N]"
+    "[--opacity 0.0..1.0] [--click-through] [--level floating|status] [--max-ticks N]"
   );
 }
 
@@ -123,8 +138,8 @@ export function parsePlayArguments(
   let atSeconds: number | undefined;
   let pollIntervalMs = 120;
   let offsetMs = 0;
-  let fontSize = 28;
-  let backgroundOpacity = 0.72;
+  let fontSize = 13;
+  let backgroundOpacity = 0;
   let clickThrough = false;
   let windowLevel: WindowLevelMode = "status";
   let maxTicks: number | undefined;
@@ -161,8 +176,8 @@ export function parsePlayArguments(
       fontSize = value;
     } else if (arg === "--opacity") {
       const value = parseFiniteNumber(readNextValue(argv, i++, arg), arg);
-      if (value < 0.1 || value > 1.0) {
-        throw new Error("--opacity must be between 0.1 and 1.0");
+      if (value < 0 || value > 1.0) {
+        throw new Error("--opacity must be between 0.0 and 1.0");
       }
       backgroundOpacity = value;
     } else if (arg === "--level") {

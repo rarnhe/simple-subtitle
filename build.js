@@ -220,6 +220,37 @@ function run(input, parameters) {
   validateClassicJScript(cscriptCode);
   fs.writeFileSync(cscript, cscriptCode.replace(/\r?\n/g, "\r\n"), "ascii");
 
+  const regInstall = path.join(outDir, "mp4-context-menu.reg");
+  const regUninstall = path.join(outDir, "mp4-context-menu-uninstall.reg");
+  const cscriptAbsPath = path.resolve(cscript).replace(/\//g, "\\");
+  const cscriptRegEscaped = cscriptAbsPath.replace(/\\/g, "\\\\");
+  const regInstallContent = [
+    "Windows Registry Editor Version 5.00",
+    "",
+    "[HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\.mp4\\shell\\SimpleSubtitle]",
+    '@="Play with Simple Subtitle"',
+    '"Icon"="wmplayer.exe,0"',
+    "",
+    "[HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\.mp4\\shell\\SimpleSubtitle\\command]",
+    '@="wscript //nologo //E:JScript \\"' + cscriptRegEscaped + '\\" \\"%1\\""',
+    ""
+  ].join("\r\n");
+  const regUninstallContent = [
+    "Windows Registry Editor Version 5.00",
+    "",
+    "[-HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\.mp4\\shell\\SimpleSubtitle]",
+    ""
+  ].join("\r\n");
+  if (/[^\x00-\x7f]/.test(regInstallContent)) {
+    fs.writeFileSync(
+      regInstall,
+      Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(regInstallContent, "utf16le")])
+    );
+  } else {
+    fs.writeFileSync(regInstall, regInstallContent, "ascii");
+  }
+  fs.writeFileSync(regUninstall, regUninstallContent, "ascii");
+
   for (const obsolete of [
     "quicktime-subtitle.osascript.js",
     "quicktime-subtitle.automator.js",
@@ -235,7 +266,9 @@ function run(input, parameters) {
     artifacts: [
       "dist/simple-subtitle.osascript.js",
       "dist/simple-subtitle.automator.js",
-      "dist/simple-subtitle.cscript.js"
+      "dist/simple-subtitle.cscript.js",
+      "dist/mp4-context-menu.reg",
+      "dist/mp4-context-menu-uninstall.reg"
     ],
     bundleBytes: {
       osascript: fs.statSync(cli).size,

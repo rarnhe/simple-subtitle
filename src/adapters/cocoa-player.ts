@@ -1,3 +1,4 @@
+import { shouldUseDarkSubtitleText } from "../core/play";
 import type {
   LiveSessionRequest,
   LiveSessionSummary,
@@ -15,15 +16,31 @@ function ns(value: string): any {
   return $.NSString.stringWithString(String(value));
 }
 
-function buildAttributedSubtitle(text: string, fontSize: number): any {
+function resolveRegularPingFangFont(fontSize: number): any {
+  try {
+    const pf = $.NSFont.fontWithNameSize(ns("PingFangSC-Regular"), fontSize);
+    if (pf && !pf.isNil()) {
+      return pf;
+    }
+  } catch {
+    // Fallback below if PingFangSC-Regular is unavailable.
+  }
+  try {
+    const regularWeight =
+      typeof $.NSFontWeightRegular === "number" ? $.NSFontWeightRegular : 0.0;
+    return $.NSFont.systemFontOfSizeWeight(fontSize, regularWeight);
+  } catch {
+    return $.NSFont.systemFontOfSize(fontSize);
+  }
+}
+
+function buildAttributedSubtitle(text: string, fontSize: number, useDarkText: boolean): any {
   const attrs = $.NSMutableDictionary.dictionary;
-  attrs.setObjectForKey($.NSFont.boldSystemFontOfSize(fontSize), $.NSFontAttributeName);
-  attrs.setObjectForKey($.NSColor.whiteColor, $.NSForegroundColorAttributeName);
+  attrs.setObjectForKey(resolveRegularPingFangFont(fontSize), $.NSFontAttributeName);
   attrs.setObjectForKey(
-    $.NSColor.colorWithCalibratedWhiteAlpha(0.0, 0.94),
-    $.NSStrokeColorAttributeName
+    useDarkText ? $.NSColor.blackColor : $.NSColor.whiteColor,
+    $.NSForegroundColorAttributeName
   );
-  attrs.setObjectForKey($.NSNumber.numberWithDouble(-3.0), $.NSStrokeWidthAttributeName);
 
   const paragraph = $.NSMutableParagraphStyle.alloc.init;
   paragraph.setAlignment($.NSTextAlignmentCenter);
@@ -31,12 +48,72 @@ function buildAttributedSubtitle(text: string, fontSize: number): any {
   attrs.setObjectForKey(paragraph, $.NSParagraphStyleAttributeName);
 
   const shadow = $.NSShadow.alloc.init;
-  shadow.setShadowColor($.NSColor.colorWithCalibratedWhiteAlpha(0.0, 0.85));
-  shadow.setShadowBlurRadius(4.0);
-  shadow.setShadowOffset($.NSMakeSize(0, -1.5));
+  shadow.setShadowColor(
+    useDarkText
+      ? $.NSColor.colorWithCalibratedWhiteAlpha(1.0, 0.35)
+      : $.NSColor.colorWithCalibratedWhiteAlpha(0.0, 0.85)
+  );
+  shadow.setShadowBlurRadius(3.0);
+  shadow.setShadowOffset($.NSMakeSize(0, -1.0));
   attrs.setObjectForKey(shadow, $.NSShadowAttributeName);
 
   return $.NSAttributedString.alloc.initWithStringAttributes(ns(text), attrs);
+}
+
+function isBackgroundWhiteBelowPanel(panel: any): boolean {
+  try {
+    const frame = panel.frame;
+    if (!frame || frame.size.width < 4 || frame.size.height < 4) return false;
+    const screens = $.NSScreen.screens;
+    const primaryHeight =
+      screens && Number(screens.count) > 0
+        ? Number(screens.objectAtIndex(0).frame.size.height)
+        : 900;
+    const cgY = primaryHeight - (Number(frame.origin.y) + Number(frame.size.height));
+    const cgRect = $.CGRectMake(
+      Number(frame.origin.x),
+      cgY,
+      Number(frame.size.width),
+      Number(frame.size.height)
+    );
+    const windowId = Number(panel.windowNumber);
+    // kCGWindowListOptionOnScreenBelowWindow = 2; excludes the subtitle panel itself.
+    const cgImage = $.CGWindowListCreateImage(cgRect, 2, windowId, 0);
+    if (!cgImage) return false;
+    try {
+      const rep = $.NSBitmapImageRep.alloc.initWithCGImage(cgImage);
+      if (!rep) return false;
+      const w = Number(rep.pixelsWide);
+      const h = Number(rep.pixelsHigh);
+      if (w < 4 || h < 4) return false;
+      const samples: Array<[number, number, number]> = [];
+      const cols = 5;
+      const rows = 3;
+      for (let rIdx = 0; rIdx < rows; rIdx++) {
+        const sy = Math.max(0, Math.min(h - 1, Math.floor(((rIdx + 0.5) * h) / rows)));
+        for (let cIdx = 0; cIdx < cols; cIdx++) {
+          const sx = Math.max(0, Math.min(w - 1, Math.floor(((cIdx + 0.5) * w) / cols)));
+          const color = rep.colorAtXY(sx, sy);
+          if (!color) continue;
+          const rgb = color.colorUsingColorSpace($.NSColorSpace.sRGBColorSpace) || color;
+          samples.push([
+            Math.round(Number(rgb.redComponent) * 255),
+            Math.round(Number(rgb.greenComponent) * 255),
+            Math.round(Number(rgb.blueComponent) * 255)
+          ]);
+        }
+      }
+      return shouldUseDarkSubtitleText(samples);
+    } finally {
+      try {
+        $.CGImageRelease(cgImage);
+      } catch {
+        // Ignore release error.
+      }
+    }
+  } catch {
+    return false;
+  }
 }
 
 function postWakeupEvent(app: any): void {
@@ -77,6 +154,11 @@ export function createCocoaPlayerPort(): PlayerPort {
       }
       ObjC.import("Foundation");
       ObjC.import("AppKit");
+      try {
+        ObjC.import("CoreGraphics");
+      } catch {
+        // CoreGraphics background sampling is optional.
+      }
 
       const qt = Application("QuickTime Player");
       const targetName = request.videoPath ? basenamePath(request.videoPath) : null;
@@ -209,11 +291,12 @@ export function createCocoaPlayerPort(): PlayerPort {
           : 1 << 8;
       panel.setCollectionBehavior(joinAllSpaces | fullScreenAux);
 
+      const transparentBox = request.overlay.backgroundOpacity <= 0.01;
       panel.setFloatingPanel(true);
       panel.setHidesOnDeactivate(false);
       panel.setOpaque(false);
       panel.setBackgroundColor($.NSColor.clearColor);
-      panel.setHasShadow(true);
+      panel.setHasShadow(!transparentBox);
       panel.setIgnoresMouseEvents(request.overlay.clickThrough);
       panel.setMovableByWindowBackground(!request.overlay.clickThrough);
       panel.setAlphaValue(0.0);
@@ -222,11 +305,13 @@ export function createCocoaPlayerPort(): PlayerPort {
       box.setBoxType($.NSBoxCustom);
       box.setTitlePosition($.NSNoTitle);
       box.setBorderWidth(0);
-      box.setCornerRadius(14.0);
+      box.setCornerRadius(transparentBox ? 0.0 : 12.0);
       box.setFillColor(
-        $.NSColor.colorWithCalibratedWhiteAlpha(0.06, request.overlay.backgroundOpacity)
+        transparentBox
+          ? $.NSColor.clearColor
+          : $.NSColor.colorWithCalibratedWhiteAlpha(0.06, request.overlay.backgroundOpacity)
       );
-      box.setTransparent(false);
+      box.setTransparent(transparentBox);
       box.setAutoresizingMask($.NSViewWidthSizable | $.NSViewHeightSizable);
 
       const label = $.NSTextField.alloc.initWithFrame(
@@ -256,6 +341,8 @@ export function createCocoaPlayerPort(): PlayerPort {
       let stopReason = "stopped";
       let stopped = false;
       let timer: any = null;
+      let currentText = "";
+      let currentDarkText = false;
 
       function shutdown(reason: string): void {
         if (stopped) return;
@@ -273,11 +360,14 @@ export function createCocoaPlayerPort(): PlayerPort {
 
       function renderSubtitle(text: string, visible: boolean): void {
         if (!visible || !text) {
+          currentText = "";
           panel.setAlphaValue(0.0);
           return;
         }
 
-        const attrStr = buildAttributedSubtitle(text, request.overlay.fontSize);
+        currentText = text;
+        currentDarkText = transparentBox ? isBackgroundWhiteBelowPanel(panel) : false;
+        const attrStr = buildAttributedSubtitle(text, request.overlay.fontSize, currentDarkText);
         label.setAttributedStringValue(attrStr);
 
         let textHeight = request.overlay.fontSize * 1.45 * Math.max(1, text.split("\n").length);
@@ -296,14 +386,14 @@ export function createCocoaPlayerPort(): PlayerPort {
           // Use estimated height fallback.
         }
 
-        const nextHeight = Math.min(480, Math.max(56, Math.round(textHeight + padY * 2)));
+        const nextHeight = Math.min(480, Math.max(36, Math.round(textHeight + padY * 2)));
         const currentFrame = panel.frame;
         panel.setFrameDisplay(
           $.NSMakeRect(currentFrame.origin.x, currentFrame.origin.y, panelWidth, nextHeight),
           true
         );
         box.setFrame($.NSMakeRect(0, 0, panelWidth, nextHeight));
-        label.setFrame($.NSMakeRect(padX, padY, textWidth, Math.max(24, nextHeight - padY * 2)));
+        label.setFrame($.NSMakeRect(padX, padY, textWidth, Math.max(20, nextHeight - padY * 2)));
         panel.setAlphaValue(1.0);
         panel.orderFrontRegardless;
       }
@@ -338,6 +428,14 @@ export function createCocoaPlayerPort(): PlayerPort {
                     renderSubtitle(decision.text, true);
                   }
                   shutdown(decision.reason || "stopped");
+                } else if (transparentBox && currentText && ticks % 3 === 0) {
+                  const wantDark = isBackgroundWhiteBelowPanel(panel);
+                  if (wantDark !== currentDarkText) {
+                    currentDarkText = wantDark;
+                    label.setAttributedStringValue(
+                      buildAttributedSubtitle(currentText, request.overlay.fontSize, currentDarkText)
+                    );
+                  }
                 }
               } catch (error) {
                 shutdown("error: " + String(error));

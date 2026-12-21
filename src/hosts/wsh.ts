@@ -40,7 +40,9 @@ try {
     "WSH"
   );
 
-  writeOut(JSON.stringify(result, null, 2));
+  if (isConsoleHost() || result.mode === "dry-run" || result.failureCount > 0) {
+    writeOut(JSON.stringify(result, null, 2));
+  }
 
   if (result.failureCount) {
     WScript.Quit(1);

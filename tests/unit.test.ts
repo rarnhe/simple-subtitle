@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
   copyFileSync,
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readdirSync,
@@ -20,7 +21,8 @@ import {
   createSubtitleSyncController,
   parsePlayArguments,
   resolveMediaSessions,
-  runPlayCli
+  runPlayCli,
+  shouldUseDarkSubtitleText
 } from "../src/core/play";
 import {
   createSubtitleIndex,
@@ -286,6 +288,13 @@ test("parsePlayArguments validates positional input and flags including --media-
   assert.equal(parsed.overlay.windowLevel, "floating");
   assert.equal(parsed.maxTicks, 25);
 
+  const defaults = parsePlayArguments(["tests/sample.mp4"]);
+  assert.equal(defaults.overlay.fontSize, 13);
+  assert.equal(defaults.overlay.backgroundOpacity, 0);
+  assert.equal(shouldUseDarkSubtitleText([[255, 255, 255], [240, 240, 240]]), true);
+  assert.equal(shouldUseDarkSubtitleText([[16, 18, 24], [40, 40, 40]]), false);
+  assert.equal(shouldUseDarkSubtitleText([]), false);
+
   assert.throws(() => parsePlayArguments([]), /Missing input/);
   assert.throws(() => parsePlayArguments(["a.mp4", "b.mp4"]), /extra argument/);
   assert.throws(() => parsePlayArguments(["a.mp4", "--unknown"]), /Unknown option/);
@@ -454,6 +463,28 @@ test("built WSH cscript bundle executes cleanly in ES3 VM sandbox and exercises 
       "ascii"
     );
     buildMod.validateClassicJScript(cscriptCode);
+
+    const expectedRegPath = path
+      .resolve(tempOut, "simple-subtitle.cscript.js")
+      .replace(/\//g, "\\")
+      .replace(/\\/g, "\\\\");
+    const regInstall = readFileSync(path.join(tempOut, "mp4-context-menu.reg"), "ascii");
+    assert.ok(regInstall.startsWith("Windows Registry Editor Version 5.00\r\n"));
+    assert.ok(
+      regInstall.includes(
+        'wscript //nologo //E:JScript \\"' + expectedRegPath + '\\" \\"%1\\"'
+      )
+    );
+    assert.ok(!regInstall.includes("cscript //nologo"));
+    const regUninstall = readFileSync(
+      path.join(tempOut, "mp4-context-menu-uninstall.reg"),
+      "ascii"
+    );
+    assert.ok(
+      regUninstall.includes(
+        "[-HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\.mp4\\shell\\SimpleSubtitle]"
+      )
+    );
 
     const nodeExpected = runPlayCli(
       [path.join(TESTS, "test.mp4"), "--at", "4.0"],
@@ -853,32 +884,12 @@ test("hexagonal architecture, test.mp4 (<5MB), and repository invariants hold", 
   assert.ok(build.includes("simple-subtitle.osascript.js"));
   assert.ok(build.includes("simple-subtitle.automator.js"));
   assert.ok(build.includes("simple-subtitle.cscript.js"));
+  assert.ok(build.includes("mp4-context-menu.reg"));
+  assert.ok(build.includes("mp4-context-menu-uninstall.reg"));
+  assert.ok(build.includes("wscript //nologo //E:JScript"));
   assert.ok(build.includes("function run(input, parameters)"));
   assert.ok(build.includes("return input;"));
-
-  const regInstall = readFileSync(path.join(ROOT, "windows", "mp4-context-menu.reg"), "ascii");
-  assert.ok(regInstall.startsWith("Windows Registry Editor Version 5.00\r\n"));
-  assert.ok(
-    regInstall.includes(
-      "[HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\.mp4\\shell\\SimpleSubtitle\\command]"
-    )
-  );
-  assert.ok(
-    regInstall.includes(
-      'cscript //nologo //E:JScript \\"C:\\\\Users\\\\User\\\\Projects\\\\simple-subtitle\\\\dist\\\\simple-subtitle.cscript.js\\" \\"%1\\"'
-    )
-  );
-
-  const regUninstall = readFileSync(
-    path.join(ROOT, "windows", "mp4-context-menu-uninstall.reg"),
-    "ascii"
-  );
-  assert.ok(regUninstall.startsWith("Windows Registry Editor Version 5.00\r\n"));
-  assert.ok(
-    regUninstall.includes(
-      "[-HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\.mp4\\shell\\SimpleSubtitle]"
-    )
-  );
+  assert.equal(existsSync(path.join(ROOT, "windows")), false);
 
   const lock = JSON.parse(readFileSync(path.join(ROOT, "package-lock.json"), "utf8"));
   assert.equal(lock.lockfileVersion, 3);

@@ -157,8 +157,9 @@ Windows 端采用 **“构建期打包单 JS + 运行期首次自动编译缓存
    npm run typecheck
    npm run build
    ```
-   `build.js` 会将 TypeScript 核心逻辑、ActiveX 适配器与内嵌 C# 5.0 源码（[src/adapters/activex-winui-source.ts](src/adapters/activex-winui-source.ts)）依次经过 `tsc`（ES5）→ `esbuild`（IIFE）→ Babel 7（`ie: "6"` + 正则降级）→ Acorn（`ecmaVersion: 3` 校验），生成约 **87 KB** 的单文件交付物：
-   - `dist\simple-subtitle.cscript.js`
+   `build.js` 会将 TypeScript 核心逻辑、ActiveX 适配器与内嵌 C# 5.0 源码（[src/adapters/activex-winui-source.ts](src/adapters/activex-winui-source.ts)）依次经过 `tsc`（ES5）→ `esbuild`（IIFE）→ Babel 7（`ie: "6"` + 正则降级）→ Acorn（`ecmaVersion: 3` 校验），生成单文件交付物与右键注册表文件：
+   - `dist\simple-subtitle.cscript.js`（约 90 KB，纯 ASCII ES3）
+   - `dist\mp4-context-menu.reg` / `dist\mp4-context-menu-uninstall.reg`（每次 `npm run build` 自动按当前 `dist\simple-subtitle.cscript.js` 绝对路径重新生成，使用 `wscript` 启动不弹 CMD 黑框）
 
    （可选）在 Windows 本地还可运行原生探针与真机 `csc.exe --self-test` 编译校验：
    ```powershell
@@ -235,22 +236,22 @@ Windows 端采用 **“构建期打包单 JS + 运行期首次自动编译缓存
    npx --no-install tsx src/hosts/node.ts .\tests\test.mp4
    ```
 
-6. **资源管理器 `.mp4` 右键菜单集成（免管理员权限 `.reg` 注册表文件）**：
-   - 仓库提供 [windows/mp4-context-menu.reg](windows/mp4-context-menu.reg)（写入当前用户 `HKCU\Software\Classes\SystemFileAssociations\.mp4\shell\SimpleSubtitle`，无需管理员权限）。
-   - 默认路径指向 `C:\Users\User\Projects\simple-subtitle\dist\simple-subtitle.cscript.js`（若本地路径不同，请用记事本打开 `.reg` 修改对应路径，注意反斜杠需双写 `\\`）。
-   - **导入**：双击 [windows/mp4-context-menu.reg](windows/mp4-context-menu.reg)（或执行 `reg import windows\mp4-context-menu.reg`），之后在文件资源管理器中右键任意 `.mp4` 文件点击 **「Play with Simple Subtitle」** 即可执行：
+6. **资源管理器 `.mp4` 右键菜单集成（免管理员权限，由 `npm run build` 自动生成至 `dist\`）**：
+   - 运行 `npm run build` 时会在 `dist\` 目录自动按当前路径生成 `dist\mp4-context-menu.reg` 与 `dist\mp4-context-menu-uninstall.reg`（写入当前用户 `HKCU\Software\Classes\SystemFileAssociations\.mp4\shell\SimpleSubtitle`，无需管理员权限）。
+   - **导入**：双击 `dist\mp4-context-menu.reg`（或执行 `reg import dist\mp4-context-menu.reg`），之后在文件资源管理器中右键任意 `.mp4` 文件点击 **「Play with Simple Subtitle」** 即可通过 `wscript //nologo //E:JScript` 静默拉起双窗口播放，**不再弹出 CMD 黑框**，退出时也不会弹出 JSON 提示框：
      ```cmd
-     cscript //nologo //E:JScript "C:\Users\User\Projects\simple-subtitle\dist\simple-subtitle.cscript.js" "<选中的.mp4>"
+     wscript //nologo //E:JScript "<当前目录>\dist\simple-subtitle.cscript.js" "<选中的.mp4>"
      ```
-   - **卸载**：双击 [windows/mp4-context-menu-uninstall.reg](windows/mp4-context-menu-uninstall.reg)（或执行 `reg import windows\mp4-context-menu-uninstall.reg`）即可移除右键菜单项。
+   - **卸载**：双击 `dist\mp4-context-menu-uninstall.reg`（或执行 `reg import dist\mp4-context-menu-uninstall.reg`）即可移除右键菜单项。
 
 ### 第 4 步：Plan B 双窗口交互、联动关闭与常见问题排查
 
 - **前台 WMP 视频窗操作（WinForms `WmpPlayerForm`）**：
   - 默认 `960×580` 居中打开，提供完整 `WMPlayer.OCX` 控件栏，支持暂停/继续、**进度条拖拽 Seek**（悬浮字幕实时二分查找跳转匹配）、音量调节、窗口缩放与双击全屏。
   - 点击右上角关闭按钮后，`StdOut` 报告 `stopReason: "wmp_window_closed"`，并立刻停止播放同时关闭悬浮字幕窗。
-- **独立悬浮字幕窗操作（WPF `SubtitleOverlayWindow`）**：
-  - 默认未开启 `--click-through` 时：可**鼠标左键按住拖拽**字幕条任意移动位置；点击右上角 **`×` 按钮**、右键选择 **「关闭字幕与播放器」** 或聚焦字幕条后按 **`Esc`**，均会立即停止视频播放、关闭 WMP 窗口并退出脚本（`stopReason: "subtitle_window_closed"`）。
+- **独立透明悬浮字幕窗（WPF `SubtitleOverlayWindow`）与自动反色**：
+  - 默认采用**全透明文本框**（`--opacity 0`）、**Regular 字重微软雅黑、字号 13**（macOS 端为 **Regular 苹方 `PingFangSC-Regular`、字号 13**），默认白色文字；播放与拖拽时实时采样字幕框正下方背景亮度（Windows 使用 GDI `BitBlt(SRCCOPY)` 自动排除分层悬浮窗本身，macOS 使用 `CGWindowListCreateImage` 排除悬浮窗本身），若识别为白色/浅色背景则自动切换为**黑色文字**，暗色背景自动恢复白色。
+  - 默认未开启 `--click-through` 时：可**鼠标左键按住拖拽**字幕条任意移动位置；鼠标移入字幕区时右上角显现 **`×` 按钮**，也可右键选择 **「关闭字幕与播放器」** 或聚焦字幕条后按 **`Esc`**，均会立即停止视频播放、关闭 WMP 窗口并退出脚本（`stopReason: "subtitle_window_closed"`）。
   - 开启 `--click-through` 后：附加 Win32 `WS_EX_TRANSPARENT | WS_EX_LAYERED`，鼠标点击完全穿透到底层视频，此时关闭 WMP 视频窗口即可联动退出。
 - **关于 `WMPlayer.OCX` 独立 COM 实例与 64/32 位回退**：
   - 前台窗内嵌脚本自建的 `WMPlayer.OCX` COM 实例，**不会读取或接管桌面已手动打开的外部 `wmplayer.exe` 窗口进度**（WMP 默认不向系统 Running Object Table 注册独立窗口实例）。
@@ -274,8 +275,8 @@ Windows 端采用 **“构建期打包单 JS + 运行期首次自动编译缓存
 | `--at <seconds>` | 无 | 隐含 `--dry-run`，查询指定秒数对应的字幕文本 |
 | `--interval-ms <50..1000>` | `120` | 播放进度轮询间隔（毫秒） |
 | `--offset-ms <ms>` | `0` | 字幕时间轴偏移（正值提前、负值延后） |
-| `--font-size <12..96>` | `28` | 悬浮字幕字号（pt，适用于 macOS AppKit 与 Windows WPF 字幕窗） |
-| `--opacity <0.1..1.0>` | `0.72` | 悬浮字幕条背景透明度（适用于 macOS AppKit 与 Windows WPF 字幕窗） |
+| `--font-size <12..96>` | `13` | 悬浮字幕字号（pt；Windows 默认 Regular 微软雅黑，macOS 默认 Regular 苹方） |
+| `--opacity <0.0..1.0>` | `0` | 悬浮字幕文本框背景透明度（默认 `0` 全透明并启用白底自动切黑字） |
 | `--click-through` | `false` | 启用鼠标穿透（默认支持左键拖拽定位；Windows 下附加 `WS_EX_TRANSPARENT`） |
 | `--level <floating\|status>` | `status` | 悬浮窗口层级（macOS 支持 `status`/`floating`；Windows 下均为置顶 `Topmost`） |
 | `--max-ticks <n>` | 无 | 最大轮询 tick 数（适合短时调试退出） |
