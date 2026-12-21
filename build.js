@@ -125,9 +125,9 @@ async function buildAll(options = {}) {
     logLevel: options.logLevel || "info"
   };
 
-  const cli = path.join(outDir, "quicktime-subtitle.osascript.js");
-  const automator = path.join(outDir, "quicktime-subtitle.automator.js");
-  const cscript = path.join(outDir, "quicktime-subtitle.cscript.js");
+  const cli = path.join(outDir, "simple-subtitle.osascript.js");
+  const automator = path.join(outDir, "simple-subtitle.automator.js");
+  const cscript = path.join(outDir, "simple-subtitle.cscript.js");
 
   await esbuild.build({
     ...jxaCommon,
@@ -220,11 +220,22 @@ function run(input, parameters) {
   validateClassicJScript(cscriptCode);
   fs.writeFileSync(cscript, cscriptCode.replace(/\r?\n/g, "\r\n"), "ascii");
 
+  for (const obsolete of [
+    "quicktime-subtitle.osascript.js",
+    "quicktime-subtitle.automator.js",
+    "quicktime-subtitle.cscript.js"
+  ]) {
+    const obsoletePath = path.join(outDir, obsolete);
+    if (fs.existsSync(obsoletePath)) {
+      fs.unlinkSync(obsoletePath);
+    }
+  }
+
   const summary = {
     artifacts: [
-      "dist/quicktime-subtitle.osascript.js",
-      "dist/quicktime-subtitle.automator.js",
-      "dist/quicktime-subtitle.cscript.js"
+      "dist/simple-subtitle.osascript.js",
+      "dist/simple-subtitle.automator.js",
+      "dist/simple-subtitle.cscript.js"
     ],
     bundleBytes: {
       osascript: fs.statSync(cli).size,

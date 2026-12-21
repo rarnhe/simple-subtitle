@@ -1,6 +1,6 @@
 /**
  * Strict C# 5.0 source for .NET Framework 4.x (v4.0.30319\csc.exe), embedded
- * inside dist/quicktime-subtitle.cscript.js for single-JS delivery on Windows.
+ * inside dist/simple-subtitle.cscript.js for single-JS delivery on Windows.
  *
  * Hosts two bidirectionally coupled windows in one STA process:
  * 1. Foreground WinForms Form embedding AxHost("6BF52A52-394A-11d3-B153-00C04F79FAA6") (WMPlayer.OCX)

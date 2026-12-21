@@ -72,8 +72,8 @@ function runWindowsCscript(bundle: string, args: readonly string[]): Record<stri
 /**
  * Node host bridges native playback and metadata inspection to the built
  * platform script:
- * - macOS: dist/quicktime-subtitle.osascript.js
- * - Windows: dist/quicktime-subtitle.cscript.js (System32 with SysWOW64 fallback)
+ * - macOS: dist/simple-subtitle.osascript.js
+ * - Windows: dist/simple-subtitle.cscript.js (System32 with SysWOW64 fallback)
  * - Linux/other: throws guidance to use --dry-run
  */
 export function createNodePlayerPort(rawArgv: readonly string[]): PlayerPort {
@@ -82,7 +82,7 @@ export function createNodePlayerPort(rawArgv: readonly string[]): PlayerPort {
       if (process.platform !== "win32") {
         return null;
       }
-      const bundle = path.resolve(process.cwd(), "dist/quicktime-subtitle.cscript.js");
+      const bundle = path.resolve(process.cwd(), "dist/simple-subtitle.cscript.js");
       if (!existsSync(bundle)) {
         throw new Error(
           "Windows WMPlayer.OCX inspection from Node requires the WSH bundle; run npm run build first"
@@ -99,7 +99,7 @@ export function createNodePlayerPort(rawArgv: readonly string[]): PlayerPort {
 
     runLiveSession(request: LiveSessionRequest): LiveSessionSummary {
       if (process.platform === "win32") {
-        const bundle = path.resolve(process.cwd(), "dist/quicktime-subtitle.cscript.js");
+        const bundle = path.resolve(process.cwd(), "dist/simple-subtitle.cscript.js");
         if (!existsSync(bundle)) {
           throw new Error(
             "Live playback from Node on Windows requires the WSH bundle; run npm run build first"
@@ -131,7 +131,7 @@ export function createNodePlayerPort(rawArgv: readonly string[]): PlayerPort {
         );
       }
 
-      const bundle = path.resolve(process.cwd(), "dist/quicktime-subtitle.osascript.js");
+      const bundle = path.resolve(process.cwd(), "dist/simple-subtitle.osascript.js");
       if (!existsSync(bundle)) {
         throw new Error(
           "Live playback from Node on macOS requires the JXA bundle; run npm run build first"

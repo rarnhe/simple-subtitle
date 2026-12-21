@@ -37,7 +37,9 @@ const required = [
   "tests/probe.wsh.js",
   "tests/run-probes.ts",
   "tests/run-directory.ts",
-  "tests/summarize-ci.cjs"
+  "tests/summarize-ci.cjs",
+  "windows/mp4-context-menu.reg",
+  "windows/mp4-context-menu-uninstall.reg"
 ];
 
 const failures = [];

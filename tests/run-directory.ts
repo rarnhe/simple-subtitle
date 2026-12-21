@@ -97,9 +97,9 @@ function main(): string[] {
     throw new Error("Build failed: " + safe(build.stderr, 850));
   }
 
-  const cliBundle = path.join(ROOT, "dist", "quicktime-subtitle.osascript.js");
-  const automatorBundle = path.join(ROOT, "dist", "quicktime-subtitle.automator.js");
-  const wshBundle = path.join(ROOT, "dist", "quicktime-subtitle.cscript.js");
+  const cliBundle = path.join(ROOT, "dist", "simple-subtitle.osascript.js");
+  const automatorBundle = path.join(ROOT, "dist", "simple-subtitle.automator.js");
+  const wshBundle = path.join(ROOT, "dist", "simple-subtitle.cscript.js");
 
   for (const [label, bundlePath] of [
     ["JXA CLI", cliBundle],
@@ -322,7 +322,7 @@ function main(): string[] {
     // Also test standalone execution from an external working directory
     const outsideDir = path.join(OUTPUT, "outside-cwd");
     mkdirSync(outsideDir, { recursive: true });
-    const isolatedScript = path.join(outsideDir, "quicktime-subtitle.cscript.js");
+    const isolatedScript = path.join(outsideDir, "simple-subtitle.cscript.js");
     copyFileSync(wshBundle, isolatedScript);
     const outsideRun = checkBatch(
       run(

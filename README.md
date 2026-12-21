@@ -3,9 +3,9 @@
 跨平台 **macOS（QuickTime Player + JXA + Foundation/AppKit）** 与 **Windows（WSH `cscript`/`wscript` + `.NET Framework 4.x` WinForms `WMPlayer.OCX` 前台视频窗 + WPF 透明置顶悬浮字幕窗）** 的实时外挂字幕同步与媒体信息工具。
 
 正式交付物为**零运行时外部依赖的独立原生脚本**：
-- macOS CLI：`dist/quicktime-subtitle.osascript.js`（无需 Node.js、npm 或外部播放器）
-- macOS Finder 快速操作：`dist/quicktime-subtitle.automator.js`
-- Windows WSH Classic JScript：`dist/quicktime-subtitle.cscript.js`（纯 ASCII ES3 单 JS 文件，兼容 64 位与 32 位 `cscript.exe` / `wscript.exe`；实时播放时自动调用系统内置 `.NET Framework 4.x` 弹出 WinForms 视频窗与 WPF 悬浮字幕窗，双向关闭联动退出）
+- macOS CLI：`dist/simple-subtitle.osascript.js`（无需 Node.js、npm 或外部播放器）
+- macOS Finder 快速操作：`dist/simple-subtitle.automator.js`
+- Windows WSH Classic JScript：`dist/simple-subtitle.cscript.js`（纯 ASCII ES3 单 JS 文件，兼容 64 位与 32 位 `cscript.exe` / `wscript.exe`；实时播放时自动调用系统内置 `.NET Framework 4.x` 弹出 WinForms 视频窗与 WPF 悬浮字幕窗，双向关闭联动退出）
 
 ---
 
@@ -67,24 +67,24 @@ npm run build
 ```
 
 构建成功后会在 `dist/` 目录生成两个**零外部运行时依赖**的 macOS JXA 文件（打包后可脱离 Node.js / `node_modules` 独立运行）：
-- `dist/quicktime-subtitle.osascript.js`：带 `#!/usr/bin/osascript -l JavaScript` 的命令行可执行脚本。
-- `dist/quicktime-subtitle.automator.js`：适配 macOS 自动操作（Automator）「运行 JavaScript」的 Finder 快速操作脚本。
+- `dist/simple-subtitle.osascript.js`：带 `#!/usr/bin/osascript -l JavaScript` 的命令行可执行脚本。
+- `dist/simple-subtitle.automator.js`：适配 macOS 自动操作（Automator）「运行 JavaScript」的 Finder 快速操作脚本。
 
 ### 第 3 步：播放 MP4 与外挂 SRT
 
 1. **快速自检（不打开播放器，先校验 SRT 解析与时间点匹配）**：
    ```bash
-   ./dist/quicktime-subtitle.osascript.js ./tests/test.mp4 --dry-run
-   ./dist/quicktime-subtitle.osascript.js ./tests/test.mp4 --at 4.0
+   ./dist/simple-subtitle.osascript.js ./tests/test.mp4 --dry-run
+   ./dist/simple-subtitle.osascript.js ./tests/test.mp4 --at 4.0
    ```
 2. **启动真实视觉播放（独立 JXA CLI，自动同名匹配 `tests/test.srt`）**：
    ```bash
-   ./dist/quicktime-subtitle.osascript.js ./tests/test.mp4
+   ./dist/simple-subtitle.osascript.js ./tests/test.mp4
    ```
 3. **常见视觉参数与自定义文件测试**：
    ```bash
    # 指定非同名字幕、开启鼠标穿透、增大字号并调整半透明背景
-   ./dist/quicktime-subtitle.osascript.js /path/to/video.mp4 \
+   ./dist/simple-subtitle.osascript.js /path/to/video.mp4 \
      --srt /path/to/subtitles.srt \
      --font-size 34 \
      --opacity 0.80 \
@@ -92,14 +92,14 @@ npm run build
      --offset-ms 0
 
    # 窗口层级切换为 floating（默认 status，可保持最高层级悬浮）
-   ./dist/quicktime-subtitle.osascript.js ./tests/test.mp4 --level floating
+   ./dist/simple-subtitle.osascript.js ./tests/test.mp4 --level floating
 
-   # Node/tsx 开发模式（在 macOS 上会自动调用 dist/quicktime-subtitle.osascript.js）
+   # Node/tsx 开发模式（在 macOS 上会自动调用 dist/simple-subtitle.osascript.js）
    npx --no-install tsx src/hosts/node.ts ./tests/test.mp4
    ```
 4. **Finder 右键快速操作（Automator）**：
    - 打开 macOS **自动操作（Automator）** → 新建「快速操作」→ 工作流程接收当前「**文件或文件夹**」（位于「访达」）。
-   - 添加「**运行 JavaScript**」操作，**全选删除**默认示例代码，将 `dist/quicktime-subtitle.automator.js` 的**完整内容**粘贴替换并保存（例如命名为 `QuickTime 外挂字幕`）。
+   - 添加「**运行 JavaScript**」操作，**全选删除**默认示例代码，将 `dist/simple-subtitle.automator.js` 的**完整内容**粘贴替换并保存（例如命名为 `QuickTime 外挂字幕`）。
    - 在 Finder 中右键单个 `.mp4` / `.mov` / `.m4v`（需同目录存在同名 `.srt`）或 `.srt` 文件即可直接触发播放。
 
 ### 第 4 步：视觉验收要点与常见问题排查
@@ -120,14 +120,14 @@ npm run build
 
 ## Windows 本地编译与使用指南（Plan B）
 
-适用于 **Windows 10 / 11**：通过 WSH（`cscript.exe` / `wscript.exe`）与系统内置 **.NET Framework 4.x**（WinForms + WPF），在保持**单 JS 文件交付（`dist\quicktime-subtitle.cscript.js`）**的前提下，弹出**前台 `WMPlayer.OCX` 视频窗**与**独立透明置顶 WPF 悬浮字幕窗**，支持双向关闭联动。
+适用于 **Windows 10 / 11**：通过 WSH（`cscript.exe` / `wscript.exe`）与系统内置 **.NET Framework 4.x**（WinForms + WPF），在保持**单 JS 文件交付（`dist\simple-subtitle.cscript.js`）**的前提下，弹出**前台 `WMPlayer.OCX` 视频窗**与**独立透明置顶 WPF 悬浮字幕窗**，支持双向关闭联动。
 
 ### 第 1 步：环境检查与开发依赖安装
 
 1. **确认 Windows Media Player（旧版）与系统内置 .NET Framework 4.x 就绪**：
    - 本工具 Windows 端调用原生 COM 对象 `WMPlayer.OCX` 与系统自带的 **.NET Framework 4.x**（`C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe` 或 `Framework\v4.0.30319\csc.exe` 及 `WPF\PresentationFramework.dll`）。
    - Windows 10/11 标准版默认同时内置以上两项（**无需额外安装 .NET SDK 或 Visual Studio**）；若使用精简版（N 版）或曾卸载播放器组件，请打开 **设置 → 系统 → 可选功能 → 更多 Windows 功能**（或「添加可选功能」），确保启用 **Windows Media Player（旧版）**。
-2. **安装 Git 与 Node.js 24+**（仅用于本地源码编译与测试；编译生成的 `dist\quicktime-subtitle.cscript.js` 可在无 Node.js 的机器上独立运行）：
+2. **安装 Git 与 Node.js 24+**（仅用于本地源码编译与测试；编译生成的 `dist\simple-subtitle.cscript.js` 可在无 Node.js 的机器上独立运行）：
    ```powershell
    winget install OpenJS.NodeJS.LTS
    node -v        # 应为 v24.x 或更高
@@ -152,13 +152,13 @@ npm run build
 
 Windows 端采用 **“构建期打包单 JS + 运行期首次自动编译缓存原生 UI”** 两阶段机制：
 
-1. **构建期编译（源码 → 纯 ASCII ES3 单文件 `dist\quicktime-subtitle.cscript.js`）**：
+1. **构建期编译（源码 → 纯 ASCII ES3 单文件 `dist\simple-subtitle.cscript.js`）**：
    ```powershell
    npm run typecheck
    npm run build
    ```
    `build.js` 会将 TypeScript 核心逻辑、ActiveX 适配器与内嵌 C# 5.0 源码（[src/adapters/activex-winui-source.ts](src/adapters/activex-winui-source.ts)）依次经过 `tsc`（ES5）→ `esbuild`（IIFE）→ Babel 7（`ie: "6"` + 正则降级）→ Acorn（`ecmaVersion: 3` 校验），生成约 **87 KB** 的单文件交付物：
-   - `dist\quicktime-subtitle.cscript.js`
+   - `dist\simple-subtitle.cscript.js`
 
    （可选）在 Windows 本地还可运行原生探针与真机 `csc.exe --self-test` 编译校验：
    ```powershell
@@ -191,49 +191,58 @@ Windows 端采用 **“构建期打包单 JS + 运行期首次自动编译缓存
 1. **前台双窗口实时播放（带控制台同步日志与最终 JSON 报告）**：
    ```powershell
    chcp 65001
-   cscript //nologo //E:JScript dist\quicktime-subtitle.cscript.js tests\test.mp4
+   cscript //nologo //E:JScript dist\simple-subtitle.cscript.js tests\test.mp4
    ```
    - 运行后会同时弹出：居中显示的 **WinForms `WMPlayer.OCX` 前台视频窗** + 屏幕下方的 **WPF 透明圆角置顶悬浮字幕窗**；终端 `StdErr` 按变化实时打印时间戳字幕，`StdOut` 在关闭窗口或播完后输出精简 JSON。
 
 2. **无黑框纯窗口模式（日常观影推荐，仅弹出双窗口不弹控制台黑框）**：
    ```powershell
-   wscript //E:JScript dist\quicktime-subtitle.cscript.js tests\test.mp4
+   wscript //E:JScript dist\simple-subtitle.cscript.js tests\test.mp4
    ```
 
 3. **单文件脱离 Node.js / 脱离仓库独立使用**：
-   - 将编译好的 `dist\quicktime-subtitle.cscript.js` 单独复制到任意 Windows 10/11 电脑上即可直接运行（同目录下放置同名 `.srt` 文件会自动配对）：
+   - 将编译好的 `dist\simple-subtitle.cscript.js` 单独复制到任意 Windows 10/11 电脑上即可直接运行（同目录下放置同名 `.srt` 文件会自动配对）：
      ```powershell
-     wscript //E:JScript D:\Tools\quicktime-subtitle.cscript.js D:\Videos\movie.mp4
+     wscript //E:JScript D:\Tools\simple-subtitle.cscript.js D:\Videos\movie.mp4
      ```
 
 4. **自定义字幕文件、样式参数、时间轴偏移与目录连续播放**：
    ```powershell
    # 指定非同名字幕、调整字号 34pt、背景透明度 0.80、时间轴提前 150ms、强制置顶并在命令行输出
-   cscript //nologo //E:JScript dist\quicktime-subtitle.cscript.js D:\Videos\demo.mp4 --srt D:\Subs\demo.zh.srt --font-size 34 --opacity 0.80 --offset-ms -150 --level floating
+   cscript //nologo //E:JScript dist\simple-subtitle.cscript.js D:\Videos\demo.mp4 --srt D:\Subs\demo.zh.srt --font-size 34 --opacity 0.80 --offset-ms -150 --level floating
 
    # 开启鼠标穿透模式（点击字幕直接穿透到底层视频；此模式下关闭视频窗口即可联动退出）
-   cscript //nologo //E:JScript dist\quicktime-subtitle.cscript.js tests\test.mp4 --click-through
+   cscript //nologo //E:JScript dist\simple-subtitle.cscript.js tests\test.mp4 --click-through
 
    # 传入文件夹路径：按序扫描所有配对的 MP4+SRT，逐集顺序播放（关闭/播完当前集后自动进入下一集）
-   cscript //nologo //E:JScript dist\quicktime-subtitle.cscript.js D:\Videos\Season01
+   cscript //nologo //E:JScript dist\simple-subtitle.cscript.js D:\Videos\Season01
 
    # 仅测试前 40 个轮询周期（约 4.8 秒）后自动停止退出
-   cscript //nologo //E:JScript dist\quicktime-subtitle.cscript.js tests\test.mp4 --max-ticks 40
+   cscript //nologo //E:JScript dist\simple-subtitle.cscript.js tests\test.mp4 --max-ticks 40
    ```
 
 5. **媒体元数据探测、离线校验与 Node/tsx 开发模式**：
    ```powershell
    # 读取媒体时长/标题/比特率等元数据（不弹出播放窗、不播放音频）
-   cscript //nologo //E:JScript dist\quicktime-subtitle.cscript.js tests\test.mp4 --media-info
+   cscript //nologo //E:JScript dist\simple-subtitle.cscript.js tests\test.mp4 --media-info
 
    # 离线校验全部字幕切片、Cue/Timeline SHA-256 及指定秒数文本
-   cscript //nologo //E:JScript dist\quicktime-subtitle.cscript.js tests\test.mp4 --dry-run
-   cscript //nologo //E:JScript dist\quicktime-subtitle.cscript.js tests\test.mp4 --at 4.0
+   cscript //nologo //E:JScript dist\simple-subtitle.cscript.js tests\test.mp4 --dry-run
+   cscript //nologo //E:JScript dist\simple-subtitle.cscript.js tests\test.mp4 --at 4.0
 
-   # 开发期通过 tsx 直接运行（内部会自动拉起 dist\quicktime-subtitle.cscript.js 并按需回退 32 位 cscript）
+   # 开发期通过 tsx 直接运行（内部会自动拉起 dist\simple-subtitle.cscript.js 并按需回退 32 位 cscript）
    npx --no-install tsx src/hosts/node.ts .\tests\test.mp4 --media-info
    npx --no-install tsx src/hosts/node.ts .\tests\test.mp4
    ```
+
+6. **资源管理器 `.mp4` 右键菜单集成（免管理员权限 `.reg` 注册表文件）**：
+   - 仓库提供 [windows/mp4-context-menu.reg](windows/mp4-context-menu.reg)（写入当前用户 `HKCU\Software\Classes\SystemFileAssociations\.mp4\shell\SimpleSubtitle`，无需管理员权限）。
+   - 默认路径指向 `C:\Users\User\Projects\simple-subtitle\dist\simple-subtitle.cscript.js`（若本地路径不同，请用记事本打开 `.reg` 修改对应路径，注意反斜杠需双写 `\\`）。
+   - **导入**：双击 [windows/mp4-context-menu.reg](windows/mp4-context-menu.reg)（或执行 `reg import windows\mp4-context-menu.reg`），之后在文件资源管理器中右键任意 `.mp4` 文件点击 **「Play with Simple Subtitle」** 即可执行：
+     ```cmd
+     cscript //nologo //E:JScript "C:\Users\User\Projects\simple-subtitle\dist\simple-subtitle.cscript.js" "<选中的.mp4>"
+     ```
+   - **卸载**：双击 [windows/mp4-context-menu-uninstall.reg](windows/mp4-context-menu-uninstall.reg)（或执行 `reg import windows\mp4-context-menu-uninstall.reg`）即可移除右键菜单项。
 
 ### 第 4 步：Plan B 双窗口交互、联动关闭与常见问题排查
 
@@ -247,7 +256,7 @@ Windows 端采用 **“构建期打包单 JS + 运行期首次自动编译缓存
   - 前台窗内嵌脚本自建的 `WMPlayer.OCX` COM 实例，**不会读取或接管桌面已手动打开的外部 `wmplayer.exe` 窗口进度**（WMP 默认不向系统 Running Object Table 注册独立窗口实例）。
   - 实时播放若遇 64 位 `WMPlayer.OCX` COM 未注册（`0x80040154`），脚本会自动编译并切换 32 位 `.NET 4.x` `qtsub-winui-x86-*.exe`；若仅 `--media-info` 在 64 位 `cscript.exe` 下报 ActiveX 创建失败，可改用 32 位宿主：
     ```powershell
-    C:\Windows\SysWOW64\cscript.exe //nologo //E:JScript dist\quicktime-subtitle.cscript.js tests\test.mp4 --media-info
+    C:\Windows\SysWOW64\cscript.exe //nologo //E:JScript dist\simple-subtitle.cscript.js tests\test.mp4 --media-info
     ```
 - **精简报告与中文控制台编码**：
   - `live` 模式 JSON 报告默认省略冗长的 `sampleFrames`（`--dry-run` 与 `--at` 仍保留），仅保留 `liveSummary`（`ticks`、`renders`、`lastTimeSeconds`、`stopReason`），且不再在 `00:00` 静音首帧误输出 `<clear>`。
@@ -315,7 +324,7 @@ npm test
 ```
 
 `.github/workflows/test.yml` 在 `macos-latest` 与 `windows-latest` 上并行执行双轨验证：
-- **Node.js 单元测试**：SRT 解析、二分查找、同步状态机、Base64 UTF-8 编码、跨平台路径、SHA-256、Babel/Acorn ES3 语法检验，以及在无 `TypedArray`/`JSON`/`Set`/`Map` 的 `node:vm` ES3 沙盒中实测 `dist/quicktime-subtitle.cscript.js`（含 WinForms+WPF 管道协议与 `x64` → `x86` COM 回退）。
+- **Node.js 单元测试**：SRT 解析、二分查找、同步状态机、Base64 UTF-8 编码、跨平台路径、SHA-256、Babel/Acorn ES3 语法检验，以及在无 `TypedArray`/`JSON`/`Set`/`Map` 的 `node:vm` ES3 沙盒中实测 `dist/simple-subtitle.cscript.js`（含 WinForms+WPF 管道协议与 `x64` → `x86` COM 回退）。
 - **原生能力探针**：macOS 运行 `tests/probe.js`（Foundation/AppKit/`NSTimer`）；Windows 运行 `tests/probe.wsh.js`（64 位 `System32\cscript.exe` 与 32 位 `SysWOW64\cscript.exe` 的 FSO、`ADODB.Stream`、`WScript.Shell`、`WMPlayer.OCX` 及 `.NET 4.x csc.exe + PresentationFramework.dll` 检测）。
 - **Node vs 原生宿主与 WinUI 编译自检**：对比 Node 与 macOS JXA / Automator `Path(...)`、Windows WSH 64 位 / 32 位在 `tests/sample.mp4`、`tests/test.mp4` 与递归目录下的 `cueDigest`、`timelineDigest` 与匹配字幕文本；并在 `windows-latest` 上实机调用 `.NET 4.x csc.exe` 编译 `WINUI_CSHARP_SOURCE`（`x64`/`x86`）执行 `--self-test` 校验 `SELFTEST_OK` 与 `AxHost` 初始化。
 - `publish_report` 汇总两平台报告为 `test_report.md` 并回写当前分支。

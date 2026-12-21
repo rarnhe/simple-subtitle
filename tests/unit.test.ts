@@ -450,7 +450,7 @@ test("built WSH cscript bundle executes cleanly in ES3 VM sandbox and exercises 
   try {
     await buildMod.buildAll({ outputDir: tempOut, logLevel: "silent" });
     const cscriptCode = readFileSync(
-      path.join(tempOut, "quicktime-subtitle.cscript.js"),
+      path.join(tempOut, "simple-subtitle.cscript.js"),
       "ascii"
     );
     buildMod.validateClassicJScript(cscriptCode);
@@ -850,11 +850,35 @@ test("hexagonal architecture, test.mp4 (<5MB), and repository invariants hold", 
   assert.equal(testCues.length, 6);
 
   const build = readFileSync(path.join(ROOT, "build.js"), "utf8");
-  assert.ok(build.includes("quicktime-subtitle.osascript.js"));
-  assert.ok(build.includes("quicktime-subtitle.automator.js"));
-  assert.ok(build.includes("quicktime-subtitle.cscript.js"));
+  assert.ok(build.includes("simple-subtitle.osascript.js"));
+  assert.ok(build.includes("simple-subtitle.automator.js"));
+  assert.ok(build.includes("simple-subtitle.cscript.js"));
   assert.ok(build.includes("function run(input, parameters)"));
   assert.ok(build.includes("return input;"));
+
+  const regInstall = readFileSync(path.join(ROOT, "windows", "mp4-context-menu.reg"), "ascii");
+  assert.ok(regInstall.startsWith("Windows Registry Editor Version 5.00\r\n"));
+  assert.ok(
+    regInstall.includes(
+      "[HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\.mp4\\shell\\SimpleSubtitle\\command]"
+    )
+  );
+  assert.ok(
+    regInstall.includes(
+      'cscript //nologo //E:JScript \\"C:\\\\Users\\\\User\\\\Projects\\\\simple-subtitle\\\\dist\\\\simple-subtitle.cscript.js\\" \\"%1\\"'
+    )
+  );
+
+  const regUninstall = readFileSync(
+    path.join(ROOT, "windows", "mp4-context-menu-uninstall.reg"),
+    "ascii"
+  );
+  assert.ok(regUninstall.startsWith("Windows Registry Editor Version 5.00\r\n"));
+  assert.ok(
+    regUninstall.includes(
+      "[-HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\.mp4\\shell\\SimpleSubtitle]"
+    )
+  );
 
   const lock = JSON.parse(readFileSync(path.join(ROOT, "package-lock.json"), "utf8"));
   assert.equal(lock.lockfileVersion, 3);
